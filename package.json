@@ -1,0 +1,11 @@
+{
+  "name": "create-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "scaffold": "tsx create-app.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4"
+  }
+}
