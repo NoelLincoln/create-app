@@ -3,9 +3,10 @@
  * Usage: npx tsx create-app.ts <project-name>
  *
  * Scaffolds a Django + Next.js monorepo with:
- *   backend/   — Django + DRF + JWT + Postgres + Gunicorn + Docker
- *   frontend/  — Next.js 16 + TypeScript + Tailwind v4 + Vitest
- *   docs/      — build-log template + blogs folder
+ *   backend/                — Django + DRF + JWT + Postgres + Gunicorn + Docker
+ *   frontend/               — Next.js 16 + TypeScript + Tailwind v4 + Vitest
+ *   .github/workflows/      — CI: lint + test on push/PR to main, develop, uat
+ *   docs/                   — build-log template + blogs folder (gitignored)
  */
 
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "fs";
@@ -49,6 +50,7 @@ function log(msg: string) {
 log("Creating directories...");
 
 for (const d of [
+  ".github/workflows",
   "backend/core",
   "frontend/src/app",
   "frontend/src/lib",
@@ -66,6 +68,7 @@ file(
   `# Python
 backend/venv/
 backend/__pycache__/
+backend/**/__pycache__/
 backend/*.pyc
 backend/.pytest_cache/
 backend/staticfiles/
@@ -81,6 +84,9 @@ node_modules/
 frontend/node_modules/
 frontend/.next/
 frontend/coverage/
+
+# Docs (local only — not committed)
+docs/
 
 # Misc
 .DS_Store
@@ -98,6 +104,12 @@ file(
         dev: 'concurrently "npm run dev:backend" "npm run dev:frontend"',
         "dev:backend": "cd backend && ./venv/bin/python manage.py runserver",
         "dev:frontend": "npm run dev --workspace=frontend",
+        lint: 'concurrently "npm run lint:backend" "npm run lint:frontend"',
+        "lint:backend": "cd backend && ./venv/bin/ruff check .",
+        "lint:frontend": "npm run lint --workspace=frontend",
+        test: 'concurrently "npm run test:backend" "npm run test:frontend"',
+        "test:backend": "cd backend && ./venv/bin/pytest",
+        "test:frontend": "npm run test --workspace=frontend",
       },
       devDependencies: {
         concurrently: "^9",
@@ -151,6 +163,97 @@ file(
 SECRET_KEY=changeme
 ALLOWED_HOSTS=localhost,127.0.0.1
 CORS_ALLOWED_ORIGINS=http://localhost:3000
+`
+);
+
+// ─── GitHub Actions ───────────────────────────────────────────────────────────
+
+file(
+  ".github/workflows/ci.yml",
+  `name: CI
+
+on:
+  push:
+    branches: [main, develop, uat]
+  pull_request:
+    branches: [main, develop, uat]
+
+jobs:
+  backend:
+    name: Backend (lint + test)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: test_db
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: testpass
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Test (pytest)
+        run: pytest
+        env:
+          SECRET_KEY: ci-test-secret-key
+          DEBUG: "True"
+          ALLOWED_HOSTS: localhost,127.0.0.1
+          DATABASE_URL: postgres://test_user:testpass@localhost:5432/test_db
+          CORS_ALLOWED_ORIGINS: http://localhost:3000
+
+  frontend:
+    name: Frontend (lint + type-check + test)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (eslint)
+        run: npm run lint
+
+      - name: Type check (tsc)
+        run: npx tsc --noEmit
+
+      - name: Test (vitest)
+        run: npm test
 `
 );
 
@@ -411,7 +514,7 @@ file(
         dev: "next dev",
         build: "next build",
         start: "next start",
-        lint: "eslint",
+        lint: "next lint",
         test: "vitest run --coverage",
         "test:watch": "vitest",
       },
@@ -428,6 +531,7 @@ file(
         sonner: "^2",
       },
       devDependencies: {
+        "@eslint/eslintrc": "^3",
         "@tailwindcss/postcss": "^4",
         "@testing-library/jest-dom": "^6",
         "@testing-library/react": "^16",
@@ -451,6 +555,25 @@ file(
 );
 
 file(
+  "frontend/eslint.config.mjs",
+  `import { dirname } from "path";
+import { fileURLToPath } from "url";
+import { FlatCompat } from "@eslint/eslintrc";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const compat = new FlatCompat({ baseDirectory: __dirname });
+
+const eslintConfig = [
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
+];
+
+export default eslintConfig;
+`
+);
+
+file(
   "frontend/tsconfig.json",
   JSON.stringify(
     {
@@ -466,7 +589,7 @@ file(
         moduleResolution: "bundler",
         resolveJsonModule: true,
         isolatedModules: true,
-        jsx: "react-jsx",
+        jsx: "preserve",
         incremental: true,
         plugins: [{ name: "next" }],
         paths: { "@/*": ["./src/*"] },
@@ -593,7 +716,7 @@ file(
   "docs/build-log.md",
   `# Build Log — ${name}
 
-A running record of decisions, lessons, and progress.
+A running record of decisions, lessons, and progress. Not committed to git — local only.
 
 ---
 
@@ -601,6 +724,7 @@ A running record of decisions, lessons, and progress.
 
 - **Frontend:** Next.js (App Router) + TypeScript + Tailwind CSS
 - **Backend:** Django + Django REST Framework + PostgreSQL
+- **CI:** GitHub Actions (lint + test on push/PR to main, develop, uat)
 - **Deployment:** Docker + VPS (planned)
 
 ---
@@ -613,6 +737,7 @@ A running record of decisions, lessons, and progress.
 - Scaffolded monorepo with Django backend and Next.js frontend
 - Docker Compose with Postgres and backend services
 - JWT auth endpoints pre-configured in \`core/urls.py\`
+- GitHub Actions CI: ruff + pytest (backend), eslint + tsc + vitest (frontend)
 
 ---
 
@@ -658,4 +783,8 @@ console.log(`
   cp frontend/.env.local.example frontend/.env.local
 
   npm run dev                                  # starts both backend + frontend
+  npm run lint                                 # lint backend + frontend
+  npm run test                                 # test backend + frontend
+
+  CI runs automatically on push/PR to main, develop, uat
 `);
