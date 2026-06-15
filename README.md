@@ -18,8 +18,8 @@ Generates a production-ready project structure in one command — Django backend
 
 ```bash
 # Clone and install
-git clone https://github.com/noellincoln/create-app.git
-cd create-app
+git clone https://github.com/noellincoln/create-django-react-app-script.git
+cd create-django-react-app-script
 npm install
 
 # Scaffold a new project
@@ -38,7 +38,7 @@ This creates a `research-agent/` directory in your current working directory, in
 
 ## What gets generated
 
-```
+```text
 <project-name>/
 ├── backend/
 │   ├── core/
@@ -101,7 +101,7 @@ The `npm run dev` command starts the Django dev server on `http://localhost:8000
 ## Backend stack
 
 | Package | Purpose |
-|---|---|
+| --- | --- |
 | Django 6 | Web framework |
 | Django REST Framework | API layer |
 | djangorestframework-simplejwt | JWT authentication |
@@ -113,6 +113,7 @@ The `npm run dev` command starts the Django dev server on `http://localhost:8000
 | pytest + pytest-django | Testing |
 
 JWT endpoints are pre-wired at:
+
 - `POST /api/auth/token/` — obtain token pair
 - `POST /api/auth/token/refresh/` — refresh access token
 
@@ -121,7 +122,7 @@ JWT endpoints are pre-wired at:
 ## Frontend stack
 
 | Package | Purpose |
-|---|---|
+| --- | --- |
 | Next.js 16 | React framework (App Router) |
 | TypeScript | Type safety |
 | Tailwind CSS v4 | Styling |

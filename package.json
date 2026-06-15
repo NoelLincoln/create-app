@@ -1,5 +1,5 @@
 {
-  "name": "create-app",
+  "name": "create-django-react-app-script",
   "version": "1.0.0",
   "private": true,
   "scripts": {
