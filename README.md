@@ -10,6 +10,7 @@ Opinionated scaffold scripts for full-stack monorepo projects. Pick a template, 
 |---|---|---|
 | [django-nextjs/](django-nextjs/) | Django + DRF + Next.js | `django-nextjs` |
 | [fastapi-nextjs/](fastapi-nextjs/) | FastAPI + Next.js | `fastapi-nextjs` |
+| [nestjs-nextjs/](nestjs-nextjs/) | NestJS + Prisma + Next.js | `nestjs-nextjs` |
 
 Each template lives in its own folder on `main`. Template-specific branches contain only that template — useful if you want a clean clone with just what you need.
 
